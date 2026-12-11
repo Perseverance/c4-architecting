@@ -112,7 +112,8 @@ its architecture change.
 - **Keep the lists true.** An item taken from `backlog.md` leaves it. A gap the work closes leaves
   `gaps.md`.
 - **Agreed text is still the human's.** Present the document changes as a proposal, marked as a
-  draft in the status line until they agree.
+  draft in the status line until they agree. For anything larger than a sentence, show the
+  proposal as difference pictures with the change report (`references/building.md`).
 - **Nothing to change is a valid result.** Work that stays inside one component and alters no
   element, relationship, flow, contract or decision needs no edit. Say that you checked.
 
@@ -132,9 +133,11 @@ implementer, sync documents with built code, or take the human through changes. 
   behaviour in place meanwhile. Work goes on; it does not wait for each answer.
 - **Documents are brought up to date at the end of each phase**, as drafts.
 - **The human is shown the difference, as pictures**: `scripts/change-report.py` builds a Markdown
-  report from the agreed commit to now. Each change in how the system works is a card with a few
-  sentences and a difference picture, and every changed diagram is drawn with what was added,
-  removed and changed marked in it.
+  report against the agreed commit. Each open change in how the system works, proposed or already
+  built, is a card with a few sentences and a difference picture: the diagram before and now, with
+  what was added, removed and changed marked in it.
+- **The report holds only what is open.** A change leaves it once it is decided, built and agreed
+  in its wording, so the report shrinks to nothing.
 - **They rule one card at a time**, yes or no, with your view in front of them. A no is work:
   code, review, redraft, verification.
 

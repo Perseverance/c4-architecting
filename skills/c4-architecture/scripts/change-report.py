@@ -1,35 +1,33 @@
 #!/usr/bin/env python3
-"""Show what changed in the architecture documents since an agreed commit, as difference pictures.
+"""Show the open changes to the architecture documents, as difference pictures.
 
-usage: change-report.py [--dir docs/architecture] [--cards cards.md] [--passages]
+usage: change-report.py [--dir docs/architecture] [--cards cards.md] [--all] [--passages]
                         [--restructured a.md,b.md] [--title "..."] [--no-check]
                         <baseline> <out.md>
 
 Run it inside the repository. It compares every Markdown document of the directory at the
-baseline commit with the working tree, so uncommitted drafts are included, and writes one
-Markdown file whose pictures are Mermaid, to be read in any viewer that draws Mermaid.
+baseline, the commit that holds the agreed documents, with the working tree, so a proposal that
+is only drafted is included. It writes one Markdown file whose pictures are Mermaid, to be read
+in any viewer that draws Mermaid.
 
-The report has these parts:
+The report holds only what is still to be decided or built. Its content is the cards file: one
+card per open change. A change that is decided, built and agreed in its wording has its card
+removed, and the report shrinks; when nothing is open the baseline moves to the new agreed
+commit and the report is empty.
 
-1. The cards, when --cards names a file: each change in how the system works, in a few
-   sentences, with the picture that shows it.
-2. Every diagram that changed, as a difference picture: the agreed diagram and today's laid over
-   each other. Green and "[new]" mark what was added. Red and "[removed]" mark what the agreed
-   version had and today's does not. Amber and "[changed]" mark what is worded differently. The
-   same differences are listed in words under the picture, and the two diagrams follow,
-   unmarked, to unfold.
-3. A table of the changed, new and removed documents. A new document shows its first diagram.
-4. With --passages, an appendix: the old and new wording of every changed sentence and table
-   row. A document that was reordered is compared sentence by sentence (--restructured forces
-   that for the documents it names). Status and date lines are left out.
+A picture is a difference picture: the agreed diagram and the proposed or current one laid over
+each other. Green and "[new]" mark what was added. Red and "[removed]" mark what the agreed
+version had and this one does not. Amber and "[changed]" mark what is worded differently. The
+same differences are listed in words under the picture, and the two diagrams follow, unmarked,
+to unfold.
 
 The cards file is Markdown:
 
-    # What changed in how it works          (a group heading; optional)
+    # Waiting for your decision             (a group heading; optional)
     Free text is kept as a paragraph.
 
     ## A sync gives up after a minute       (one card; the title is the change)
-    - State: open
+    - State: proposed
     - Before: the app waits for the answer, with no limit.
     - Now: it waits one minute, then keeps the batch for the next sync.
     - Why: a lost answer left the app showing "syncing" for good.
@@ -37,17 +35,28 @@ The cards file is Markdown:
     - Diagram: 03-components-sync.md › Sync one device
 
   Any "- Key: text" line is shown as written, and a line may wrap. A state that starts with
-  "open", "pending" or "waiting", that contains "draft", or that is missing, counts as waiting
-  for the human.
+  "proposed", "open", "pending" or "waiting", that contains "draft", or that is missing, counts
+  as waiting for the human's decision. Any other state, such as "decided by you, 12 March; to
+  build", is open work that waits for nobody.
 
   "Diagram" names a document and a heading that holds a diagram ("#2" after the heading picks
-  the second one under it). Its difference picture is shown under the card instead of further
-  down. Give several "Diagram" lines for several pictures.
+  the second one under it). Its difference picture is shown under the card. Give several
+  "Diagram" lines for several pictures.
 
   To show a change that no diagram of the documents shows, sketch it in the card: a paragraph
   "Before:" with a Mermaid block under it, then a paragraph "Now:" with another of the same
   kind. The two are laid over each other like any changed diagram. A single Mermaid block, or
   one with another caption, is kept as it is.
+
+Diagrams that differ from the baseline and that no card names are counted in one closing line of
+the report and listed on standard output: each belongs to a settled change, and then the
+baseline should move, or to an open one, and then it needs a card. --all shows them all, with a
+table of the documents that differ and the new and removed documents. With no card at all, --all
+is the default.
+
+--passages adds an appendix: the old and new wording of every sentence and table row that
+differs. A document that was reordered is compared sentence by sentence (--restructured forces
+that for the documents it names). Status and date lines are left out.
 
 Every marked picture is drawn once with the Mermaid CLI to make sure it draws: mmdc on the PATH,
 or npx (Node.js), which fetches it on first use. A difference picture that does not draw is
@@ -707,7 +716,7 @@ def check_all(sources):
 
 def waiting(state):
     s = state.lower()
-    return not s or s.startswith(('open', 'pending', 'waiting')) or 'draft' in s
+    return not s or s.startswith(('open', 'proposed', 'pending', 'waiting')) or 'draft' in s
 
 
 def read_cards(text):
@@ -808,6 +817,7 @@ def main():
     ap.add_argument('--passages', action='store_true', help='add the old and new wording of every changed passage')
     ap.add_argument('--restructured', default='', help='comma-separated documents to compare sentence by sentence')
     ap.add_argument('--title', help='heading of the report')
+    ap.add_argument('--all', action='store_true', help='also show every difference that no card names')
     ap.add_argument('--no-check', action='store_true', help='do not draw the marked pictures to check them')
     args = ap.parse_args()
 
@@ -853,24 +863,30 @@ def main():
             changes += mine
 
     cards = read_cards(open(args.cards, encoding='utf-8').read()) if args.cards else []
-    sketches = []
+    total = sum(1 for kind, _ in cards if kind == 'card')
+    show_all = args.all or not total  # with no card to go by, everything that differs is shown
+    sketches, named = [], []
     for kind, item in cards:
         if kind == 'card':
             item['sketch'] = sketch_of(item)
             if item['sketch']:
                 sketches.append(item['sketch'])
+            item['refs'] = [(v, find_diagram(v, changes, current)) for k, v in item['fields']
+                            if k.lower() == 'diagram']
+            named += [hit for _, hit in item['refs'] if isinstance(hit, DiagramChange) and hit not in named]
+    drawn = (changes if show_all else named) + sketches
 
     # check that the marked pictures draw, and fall back where one does not
     unchecked = True
-    if (changes or sketches) and not args.no_check:
-        result = check_all([s for c in changes + sketches for s in c.to_check()])
+    if drawn and not args.no_check:
+        result = check_all([s for c in drawn for s in c.to_check()])
         if result is None:
             print('no Mermaid CLI (mmdc, or npx to fetch it): the pictures were not checked', file=sys.stderr)
         else:
             unchecked = False
-            for c in changes + sketches:
+            for c in drawn:
                 c.settle(lambda s: result.get(s, False))
-            lost = sum(1 for c in changes + sketches if c.old and c.new and c.kind != 'other' and not c.overlay)
+            lost = sum(1 for c in drawn if c.old and c.new and c.kind != 'other' and not c.overlay)
             if lost:
                 print(f'{lost} difference pictures did not draw; before and now are shown instead', file=sys.stderr)
 
@@ -878,19 +894,19 @@ def main():
     head = git('log', '-1', '--format=%h').stdout.strip()
     dirty = bool(git('status', '--porcelain', '--', arch).stdout.strip())
     today = datetime.date.today().strftime('%-d %B %Y')
-    out = [f'# {args.title or "Architecture: what changed since you agreed it"}',
+    out = [f'# {args.title or "Architecture: open changes"}',
            f'Agreed version: commit `{base_line}`. Compared with: the working tree on {today}, at commit `{head}`'
-           f'{" with uncommitted changes" if dirty else ""}. Every change is a draft until you agree it.']
+           f'{" with uncommitted changes" if dirty else ""}. This report holds only what is still to be decided '
+           'or built: a change leaves it once it is decided, built and its wording agreed.']
 
-    total = sum(1 for kind, _ in cards if kind == 'card')
     open_cards = 0
-    if changes or sketches:
-        out.append('**How to read a picture.** Each one is the agreed diagram and today\'s laid over each other. '
-                   'Green, tagged `[new]`: added. Red, tagged `[removed]`: in the agreed version, gone now. '
-                   'Amber, tagged `[changed]`: worded differently. Under each picture the same differences are '
-                   'listed in words, and the two diagrams follow unmarked, to unfold.')
-    if not (docs or added_docs or dropped):
-        out.append('**Nothing changed.** The documents are word for word the agreed version, apart from status '
+    if drawn:
+        out.append('**How to read a picture.** Each one is the agreed diagram and the proposed or current one laid '
+                   'over each other. Green, tagged `[new]`: added. Red, tagged `[removed]`: in the agreed version, '
+                   'gone now. Amber, tagged `[changed]`: worded differently. Under each picture the same '
+                   'differences are listed in words, and the two diagrams follow unmarked, to unfold.')
+    if not (docs or added_docs or dropped or total):
+        out.append('**Nothing is open.** The documents are word for word the agreed version, apart from status '
                    'and date lines.')
 
     if cards:
@@ -919,10 +935,7 @@ def main():
                     body.append(item['sketch'].markdown(4, 'How it works, before and now'))
                 for kind2, part in item['parts']:
                     body.append(fence(part) if kind2 == 'mermaid' else part)
-                for key, ref in item['fields']:
-                    if key.lower() != 'diagram':
-                        continue
-                    hit = find_diagram(ref, changes, current)
+                for ref, hit in item['refs']:
                     if isinstance(hit, DiagramChange):
                         if hit.shown_with_card is None:
                             hit.shown_with_card = k
@@ -930,45 +943,56 @@ def main():
                         else:
                             body.append(f'*Picture: see card {hit.shown_with_card}, {hit.doc} › {hit.where}.*')
                     elif hit:
-                        body.append(f'#### {ref}\n\n*unchanged since the agreed version*\n\n' + fence(hit['src']))
+                        doc = ref.split('›')[0].strip()
+                        is_new = (doc if doc.endswith('.md') else doc + '.md') in {n for n, _, _ in added_docs}
+                        note = 'from a new document: nothing to compare with' if is_new else 'unchanged since the agreed version'
+                        body.append(f'#### {ref}\n\n*{note}*\n\n' + fence(hit['src']))
                     else:
                         print(f'card {k}: no diagram found for "{ref}"', file=sys.stderr)
                         body.append(f'*No diagram found for "{ref}".*')
-        if not any(kind == 'heading' for kind, _ in cards):
-            out.append('## What changed in how it works')
-        out.append(f'{total} change{"" if total == 1 else "s"}, {open_cards} waiting for you.')
+        if total:
+            if not any(kind == 'heading' for kind, _ in cards):
+                out.append('## Open changes')
+            out.append(f'{total} open change{"" if total == 1 else "s"}, {open_cards} waiting for your decision.')
         out += body
 
-    with_pictures = [d for d in docs if any(c.shown_with_card is None for c in d['diagrams'])]
-    if with_pictures:
-        out.append('## Diagrams that changed' + (', not shown with a card' if cards else ''))
-        for d in with_pictures:
-            out.append(f'### {d["title"]} (`{d["name"]}`)')
-            out += [c.markdown(4) for c in d['diagrams'] if c.shown_with_card is None]
-
-    if docs or added_docs or dropped:
-        out.append('## Documents')
-    if docs:
-        rows = ['| Document | File | Diagrams changed | Passages changed |', '| --- | --- | --- | --- |']
-        rows += [f'| {d["title"]} | `{d["name"]}` | {len(d["diagrams"]) or "—"} | {len(d["passages"]) or "—"}'
-                 f'{" (reordered)" if d["by_sentence"] and d["passages"] else ""} |' for d in docs]
-        out.append('\n'.join(rows))
-        if not args.passages and any(d['passages'] for d in docs):
-            out.append('The wording of the changed passages is not in this report. Ask for it, and it is added as '
-                       'an appendix.')
-    if added_docs:
-        out.append('### New documents\n\nNot in the agreed version, so there is nothing to compare: read them whole. '
-                   'Each is shown with its first diagram.')
-        for name, title, n in added_docs:
-            out.append(f'#### {title} (`{name}`, {n} lines)')
-            if current.get(name):
-                out.append(fence(current[name][0]['src']))
-    if dropped:
-        out.append('### Removed documents\n\n' + '\n'.join(f'- {t} (`{n}`)' for n, t in dropped))
+    loose = [c for c in changes if c.shown_with_card is None]
+    if show_all:
+        with_pictures = [d for d in docs if any(c.shown_with_card is None for c in d['diagrams'])]
+        if with_pictures:
+            out.append('## Diagrams that differ' + (', not shown with a card' if total else ''))
+            for d in with_pictures:
+                out.append(f'### {d["title"]} (`{d["name"]}`)')
+                out += [c.markdown(4) for c in d['diagrams'] if c.shown_with_card is None]
+        if docs or added_docs or dropped:
+            out.append('## Documents')
+        if docs:
+            rows = ['| Document | File | Diagrams that differ | Passages that differ |', '| --- | --- | --- | --- |']
+            rows += [f'| {d["title"]} | `{d["name"]}` | {len(d["diagrams"]) or "—"} | {len(d["passages"]) or "—"}'
+                     f'{" (reordered)" if d["by_sentence"] and d["passages"] else ""} |' for d in docs]
+            out.append('\n'.join(rows))
+        if added_docs:
+            out.append('### New documents\n\nNot in the agreed version, so there is nothing to compare: read them '
+                       'whole. Each is shown with its first diagram.')
+            for name, title, n in added_docs:
+                out.append(f'#### {title} (`{name}`, {n} lines)')
+                if current.get(name):
+                    out.append(fence(current[name][0]['src']))
+        if dropped:
+            out.append('### Removed documents\n\n' + '\n'.join(f'- {t} (`{n}`)' for n, t in dropped))
+    elif loose or added_docs or dropped:
+        def count(n, word):
+            return f'{n} {word}{"" if n == 1 else "s"}'
+        parts = [count(len(loose), 'diagram') + f' in {count(len({c.doc for c in loose}), "document")}'] if loose else []
+        parts += [count(len(added_docs), 'new document')] if added_docs else []
+        parts += [count(len(dropped), 'removed document')] if dropped else []
+        out.append('## Also different from the agreed commit\n\n' + ', '.join(parts) + '. None of it is part of an '
+                   'open change above, so it is not shown. It stops being counted when the agreed commit moves '
+                   'forward.')
 
     if args.passages and any(d['passages'] for d in docs):
-        out.append('## Appendix: the wording of every changed passage\n\n~~Struck through~~ is the agreed wording '
-                   'that went, **bold** is what came. Diagrams are above, and status and date lines are left out.')
+        out.append('## Appendix: the wording of every passage that differs\n\n~~Struck through~~ is the agreed '
+                   'wording that went, **bold** is what came. Status and date lines are left out.')
         for d in docs:
             if d['passages']:
                 note = ('\n\nThis document was reordered, so listed is every sentence, list item and table row that '
@@ -982,17 +1006,22 @@ def main():
         f.write('\n\n'.join(out) + '\n')
 
     for d in docs:
-        print(f'{d["name"]}: {len(d["diagrams"])} diagrams, {len(d["passages"])} passages changed')
+        print(f'{d["name"]}: {len(d["diagrams"])} diagrams, {len(d["passages"])} passages differ')
     for name, _, n in added_docs:
         print(f'{name}: new, {n} lines')
     for name, _ in dropped:
         print(f'{name}: removed')
-    if cards:
+    if total:
         print(f'cards: {total}, waiting for the human: {open_cards}')
-    if (changes or sketches) and unchecked:
+        if loose:
+            print(f'differ from the baseline, and no card names them ({len(loose)}):')
+            for c in loose:
+                print(f'  {c.doc} › {c.where}' + (f' #{c.n}' if c.n > 1 else '') + f' ({c.label})')
+            print('Where the change is settled, the baseline should move past it; where it is not, it needs a card. '
+                  '--all shows them.')
+    if drawn and unchecked:
         print('the marked pictures were not checked: draw the report before you hand it over')
     print(f'wrote {args.out}')
-
 
 if __name__ == '__main__':
     main()

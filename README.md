@@ -25,8 +25,8 @@ Each level document has tables as its source of truth, Mermaid diagrams as views
 with numbered notes, and decisions as one-sentence rows that carry their reason.
 
 And a way of working around them: independent review before the human reads a draft, one list of
-the choices that are theirs, a report that shows as pictures what changed since they agreed, and
-rulings one at a time.
+the choices that are theirs, a report that shows as pictures the changes still open against what
+they agreed, whether proposed or already built, and rulings one at a time.
 
 ## What is in the skill
 
@@ -37,7 +37,7 @@ rulings one at a time.
 | `references/review.md` | The brief for independent reviewers, and how to handle what comes back |
 | `references/building.md` | Implementing an agreed architecture: briefing implementers, sorting differences, the list for the human, syncing documents, rulings |
 | `scripts/render-mermaid.sh` | Renders a document's Mermaid diagrams to images, so they can be looked at |
-| `scripts/change-report.py` | Builds a Markdown report of what changed since an agreed commit, with a difference picture for every changed diagram and flow |
+| `scripts/change-report.py` | Builds a Markdown report of the open changes against an agreed commit, each with a difference picture of its diagram or flow |
 
 ## Install
 
@@ -93,7 +93,7 @@ Run these inside the repository whose architecture it is. The script paths are t
 folder, wherever you put it.
 
 ```sh
-# What changed since the commit you agreed, as difference pictures:
+# The open changes against the commit you agreed, as difference pictures:
 skills/c4-architecture/scripts/change-report.py --cards .context/cards.md \
     <agreed-commit> .context/architecture-changes.md
 

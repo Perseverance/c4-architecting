@@ -121,23 +121,31 @@ At the end of each phase, and before any release, bring the documents and the co
 ## The change report
 
 The human agreed a text. What they need now is not the new text, and not a page of struck-through
-sentences either: they need to see how the workings changed. `scripts/change-report.py` builds
+sentences either: they need to see how the workings change. `scripts/change-report.py` builds
 that as one Markdown file whose pictures are Mermaid:
 
 ```sh
 scripts/change-report.py --cards <notes>/cards.md <baseline> <notes>/architecture-changes.md
 ```
 
-It compares every document at the baseline commit with the working tree. For each diagram that
-changed it draws a **difference picture**: the agreed diagram and today's laid over each other,
-with what was added in green and tagged `[new]`, what is gone in red and tagged `[removed]`, and
-what is worded differently in amber and tagged `[changed]`. Under the picture the same
-differences are listed in words, and the two diagrams follow unmarked. A table of the changed,
-new and removed documents closes the report.
+The same report serves a change that is only proposed and one that building already made: both
+are drafts in the documents, compared with the agreed commit.
 
-**The cards** come first, and they are yours to write. One card per change in how the system
-works: a decision, something that always holds, what happens when a step fails, a contract. Not a
-rename, not a sentence made clearer, not a consequence of another card.
+**The report holds only what is open**: changes still to be decided, or decided and still to be
+built. It is not a history. Its content is the cards file, one card per open change, and a card
+leaves the file when its change is decided, built and agreed in its wording. The ruling stays
+where rulings are kept: in the list for the human, and in a Decisions row where it is a design
+choice. A report that only grows gets skimmed; one that shrinks to nothing tells the human they
+are done.
+
+A picture in the report is a **difference picture**: the agreed diagram and the proposed or
+current one laid over each other, with what was added in green and tagged `[new]`, what is gone
+in red and tagged `[removed]`, and what is worded differently in amber and tagged `[changed]`.
+Under the picture the same differences are listed in words, and the two diagrams follow unmarked.
+
+**The cards** are yours to write. One card per change in how the system works: a decision,
+something that always holds, what happens when a step fails, a contract. Not a rename, not a
+sentence made clearer, not a consequence of another card.
 
 ````markdown
 # What changed in how it works
@@ -155,10 +163,11 @@ rename, not a sentence made clearer, not a consequence of another card.
 - **"Before" and "Now"** are each one or two sentences that say how it works, not which sentence
   moved. For something with no earlier version, use "New" alone. Add "Why" when the reason is
   not obvious from the two.
-- **"State"** says where it stands: "open", "agreed by you, 12 March", "refused by you, 12 March;
-  changed, new wording is a draft". A state that starts with "open", "pending" or "waiting", or
-  that contains "draft", counts as waiting for the human; so does a card with none. Keep it
-  current: the top of the report is where the human looks to see what is left.
+- **"State"** says where it stands: "proposed", "open" for a change building made, "decided by
+  you, 12 March; to build", "refused by you, 12 March; changed, new wording is a draft". A state
+  that starts with "proposed", "open", "pending" or "waiting", or that contains "draft", counts
+  as waiting for the human's decision; so does a card with none. Keep it current, and take the
+  card out when nothing about it is left to decide or build.
 - **Every card gets a picture where one can be drawn.** "Diagram" names a document and the
   heading that holds the diagram showing the change; its difference picture then sits under the
   card. Most changes to a rule change no diagram, though: a decision row or a flow note moved,
@@ -187,13 +196,21 @@ sequenceDiagram
 
   Keep a sketch to the few steps or states the change touches, and write "Now" by editing a copy
   of "Before", so that only what really changed differs.
-- **Order them** with what waits for the human first, then what changes agreed text, then pure
-  additions.
+- **Order them** with what waits for the human's decision first, then what is decided and still
+  to be built.
+- **A new document is a card too**, "draft, not yet read by you", until they have agreed it.
+- **Open questions with no change behind them** go under a heading of their own as plain lines:
+  places where two documents disagree, or a rule that stands unless the human says otherwise.
 
-What the report does not show unless asked: the wording. `--passages` adds an appendix with the
-old and new text of every changed sentence and table row. Leave it out of the first reading and
-add it when the human is about to agree the wording, or asks. New documents have nothing to be
-compared with: they are listed with their first diagram, to be read whole.
+Diagrams that differ from the agreed commit and that no card names are not shown. The report
+closes with one line that counts them, and the script lists them for you on standard output. Go
+through that list every time: each belongs either to a settled change, and then the baseline is
+due to move, or to an open one, and then it needs a card. `--all` shows them all, with a table
+of the documents that differ; use it to check your cards against, not as the thing to hand over.
+
+The wording is not shown unless asked. `--passages` adds an appendix with the old and new text of
+every sentence and table row that differs. Add it when the human is about to agree the wording,
+or asks.
 
 The script draws every marked picture once to make sure it draws, and falls back to two pictures
 where an overlay does not. Still, look at the report yourself before you hand it over
@@ -227,7 +244,8 @@ Yes to keep it, no to go back to the plain answer?
   new item if the card had none), and move to the next card.
   If a ruling has a consequence they may not have seen, say it once, briefly; do not argue a
   ruling again.
-- **A yes** settles the card: its state becomes "agreed by you, <date>".
+- **A yes** settles the card. If the change is built and its wording is not in question, the card
+  leaves the file once the ruling is recorded; otherwise its state says what is left.
 - **A no is work**, not a note. Change the code to what they said, have that reviewed, redraft the
   document text, verify, and report. The new wording is a draft again: their no ruled on the
   substance, not on the sentence you wrote afterwards.
@@ -242,10 +260,13 @@ that are still drafts, together.
 
 ## Closing a round
 
+A round is closed when the cards file is empty: everything was decided, built and agreed.
+
 - Set each status line and README row to what is now true, in one phrase.
 - The commit that holds the agreed text is the new baseline. Ask for that commit if you may not
-  make it yourself, and note it.
-- Run the change report against the new baseline: it should say that nothing changed.
+  make it yourself, and note it. Do not wait for a perfect moment: whenever no card is open, move
+  it, so that settled differences stop being counted.
+- Run the change report against the new baseline: it should say that nothing is open.
 - Check that every ruling that should outlast the notes folder is a row in a Decisions table or a
   line in the project's instructions. The list itself stays where it is, as working notes.
 

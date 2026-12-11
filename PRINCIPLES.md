@@ -76,10 +76,12 @@ steps. When the skill is silent, decide by them.
     numbered list, with options and a recommendation. Meanwhile the work takes the path that is
     easiest to undo, marked as waiting for confirmation, and goes on.
 
-17. **Show the difference, as a picture.** The human agreed a text. They are shown what changed
-    in how the system works: a few sentences per change, and the diagram or flow before and now
-    laid over each other, with what was added, removed and changed marked. The old and new
-    wording is there when they ask for it, not in their way when they do not.
+17. **Show the difference, as a picture.** The human agreed a text. A change to it, proposed or
+    already made while building, is shown as a few sentences on how the workings change and the
+    diagram or flow before and now laid over each other, with what was added, removed and changed
+    marked. The old and new wording is there when they ask for it, not in their way when they do
+    not. What is shown is only what is open: a change that is decided, built and agreed leaves
+    the report, which shrinks to nothing.
 
 18. **Rulings come one at a time, and a no is work.** Each change is put alone, with its reason,
     its cost and the agent's view, for a yes or a no. A no changes the code, is reviewed, is
